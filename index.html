@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Conway's Game of Life - Pretty Version</title>
+<style>
+  body { margin:0; background:#000; color:white; font-family:sans-serif; overflow:hidden; }
+  #ui {
+    position:fixed; top:10px; left:10px; background:rgba(0,0,0,0.7);
+    padding:10px; border-radius:6px; font-size:14px;
+  }
+  label { display:block; margin:6px 0; }
+  input[type=range] { width:150px; }
+  button { margin:5px 2px 0 0; padding:5px 10px; background:#333; color:white; border:none; border-radius:4px; cursor:pointer; }
+  button:hover { background:#555; }
+  canvas { display:block; }
+</style>
+</head>
+<body>
+<div id="ui">
+  <label>Cell Size: <input type="range" id="cellSize" min="2" max="20" value="5"></label>
+  <label>Speed (ms): <input type="range" id="speed" min="10" max="500" step="10" value="100"></label>
+  <button id="startBtn">Start</button>
+  <button id="stopBtn">Stop</button>
+  <button id="clearBtn">Clear</button>
+  <button id="randomBtn">Randomize</button>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let width, height;
+function resizeCanvas(){ width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// Grid variables
+let cellSize = parseInt(document.getElementById('cellSize').value);
+let cols = Math.floor(width / cellSize);
+let rows = Math.floor(height / cellSize);
+let grid = [], nextGrid = [];
+let running = false;
+let timer;
+
+// Initialize grid
+function initGrid(random=false){
+  grid = new Array(rows).fill(null).map(()=> new Array(cols).fill(0));
+  if(random){
+    for(let y=0; y<rows; y++){
+      for(let x=0; x<cols; x++){
+        grid[y][x] = Math.random() < 0.3 ? 1 : 0;
+      }
+    }
+  }
+  nextGrid = JSON.parse(JSON.stringify(grid));
+}
+
+// Count neighbors
+function countNeighbors(x,y){
+  let sum = 0;
+  for(let i=-1;i<=1;i++){
+    for(let j=-1;j<=1;j++){
+      if(i===0 && j===0) continue;
+      let nx = (x+j+cols)%cols;
+      let ny = (y+i+rows)%rows;
+      sum += grid[ny][nx];
+    }
+  }
+  return sum;
+}
+
+// Update grid
+function updateGrid(){
+  for(let y=0;y<rows;y++){
+    for(let x=0;x<cols;x++){
+      const neighbors = countNeighbors(x,y);
+      if(grid[y][x]===1){
+        nextGrid[y][x] = (neighbors===2 || neighbors===3) ? 1 : 0;
+      } else {
+        nextGrid[y][x] = (neighbors===3) ? 1 : 0;
+      }
+    }
+  }
+  grid = JSON.parse(JSON.stringify(nextGrid));
+}
+
+// Draw grid with pretty colors
+function drawGrid(){
+  ctx.fillStyle = "rgba(0,0,0,0.2)"; // fading trails
+  ctx.fillRect(0,0,width,height);
+  for(let y=0;y<rows;y++){
+    for(let x=0;x<cols;x++){
+      if(grid[y][x]===1){
+        const hue = (x+y) % 360;
+        ctx.fillStyle = `hsl(${hue}, 80%, 50%)`;
+        ctx.fillRect(x*cellSize, y*cellSize, cellSize, cellSize);
+      }
+    }
+  }
+}
+
+// Animation loop
+function animate(){
+  if(running){
+    updateGrid();
+    drawGrid();
+    timer = setTimeout(animate, parseInt(document.getElementById('speed').value));
+  }
+}
+
+// Controls
+document.getElementById('startBtn').onclick = () => { running=true; animate(); };
+document.getElementById('stopBtn').onclick = () => { running=false; clearTimeout(timer); };
+document.getElementById('clearBtn').onclick = () => { running=false; initGrid(false); drawGrid(); };
+document.getElementById('randomBtn').onclick = () => { initGrid(true); drawGrid(); };
+document.getElementById('cellSize').oninput = e => { cellSize = parseInt(e.target.value); cols = Math.floor(width / cellSize); rows = Math.floor(height / cellSize); initGrid(true); drawGrid(); };
+document.getElementById('speed').oninput = e => {}; // handled in animate loop
+
+// Click to toggle cell
+canvas.addEventListener('click', e => {
+  const x = Math.floor(e.offsetX/cellSize);
+  const y = Math.floor(e.offsetY/cellSize);
+  grid[y][x] = grid[y][x]?0:1;
+  drawGrid();
+});
+
+// Initial random grid
+initGrid(true);
+drawGrid();
+</script>
+</body>
+</html>
